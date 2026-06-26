@@ -36,6 +36,7 @@ import csv
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -222,9 +223,28 @@ def searxng_search(query: str, searxng_url: str, pages: int = 2) -> list[dict]:
 # ── Firecrawl Scrape ──────────────────────────────────────────────────────
 
 
+def _find_firecrawl() -> str:
+    """Locate the firecrawl CLI binary, handling Windows .cmd wrappers."""
+    exe = shutil.which("firecrawl")
+    if exe:
+        return exe
+    # Fallback: check common npm global locations
+    candidates = [
+        os.path.expanduser("~\\AppData\\Roaming\\npm\\firecrawl.cmd"),
+        os.path.expanduser("~\\scoop\\apps\\nvm\\current\\nodejs\\nodejs\\firecrawl.cmd"),
+        "/usr/local/bin/firecrawl",
+        "/usr/bin/firecrawl",
+    ]
+    for c in candidates:
+        if os.path.isfile(c):
+            return c
+    return "firecrawl"  # let it fail naturally
+
+
 def firecrawl_scrape(url: str) -> dict[str, Any] | None:
     """Scrape URL via Firecrawl CLI. Returns {markdown, metadata} or None."""
-    cmd = ["firecrawl", "scrape", url, "--json", "--format", "markdown"]
+    fc_cmd = _find_firecrawl()
+    cmd = [fc_cmd, "scrape", url, "--json", "--format", "markdown"]
     if FIRECRAWL_API_KEY:
         cmd.extend(["--api-key", FIRECRAWL_API_KEY])
     env = os.environ.copy()
